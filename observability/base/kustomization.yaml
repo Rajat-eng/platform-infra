@@ -1,0 +1,17 @@
+# Base observability stack shared by all environments; env overlays should only patch deltas.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - otel-gateway-configmap.yaml
+  - collector-gateway-deployment.yaml
+  - otel-agent-configmap.yaml
+  - collector-agent-daemonset.yaml
+  - loki-config.yaml
+  - loki-statefulset.yaml
+  - prometheus-config.yaml
+  - prometheus-deployment.yaml
+  - grafana-datasources.yaml
+  - grafana-dashboard-providers.yaml
+  - grafana-dashboards.yaml
+  - grafana-deployment.yaml

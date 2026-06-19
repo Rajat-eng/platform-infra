@@ -1,0 +1,17 @@
+# Registers on-disk dashboard provider so dashboards from ConfigMaps are auto-loaded.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-providers
+  namespace: observability
+data:
+  dashboardproviders.yaml: |
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: General
+        type: file
+        disableDeletion: false
+        options:
+          path: /var/lib/grafana/dashboards

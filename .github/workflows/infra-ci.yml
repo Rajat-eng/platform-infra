@@ -1,0 +1,39 @@
+# Validates infrastructure changes early in PRs so production deploys are predictable.
+name: infra-ci
+
+on:
+  pull_request:
+    paths:
+      - 'terraform/**'
+      - 'argocd/**'
+      - 'platform/**'
+      - 'observability/**'
+      - '.github/workflows/infra-ci.yml'
+
+jobs:
+  # Checks Terraform style and syntax for both dev and prod stacks.
+  terraform-fmt-validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        envdir: [dev, prod]
+    defaults:
+      run:
+        working-directory: terraform/environments/${{ matrix.envdir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+      - run: terraform fmt -check -recursive ../../..
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  # Ensures Argo/Kubernetes YAML remains parseable and reviewable.
+  yaml-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ibiqlik/action-yamllint@v3
+        with:
+          file_or_dir: argocd platform observability

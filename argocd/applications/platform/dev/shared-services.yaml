@@ -1,0 +1,75 @@
+# Shared runtime dependencies are deployed as separate Argo applications so they can be upgraded independently.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: postgres-dev
+  namespace: argocd
+spec:
+  project: platform
+  sources:
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      path: platform/helm/postgres
+      helm:
+        valueFiles:
+          - $values/platform/helm-values/dev/postgres.yaml
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rabbitmq-dev
+  namespace: argocd
+spec:
+  project: platform
+  sources:
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      path: platform/helm/rabbitmq
+      helm:
+        valueFiles:
+          - $values/platform/helm-values/dev/rabbitmq.yaml
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redis-dev
+  namespace: argocd
+spec:
+  project: platform
+  sources:
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      path: platform/helm/redis
+      helm:
+        valueFiles:
+          - $values/platform/helm-values/dev/redis.yaml
+    - repoURL: https://github.com/rajatverma/infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

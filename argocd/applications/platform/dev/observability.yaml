@@ -1,0 +1,19 @@
+# Deploys observability stack for dev independently from app workload releases.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-dev
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/rajatverma/infra.git
+    targetRevision: main
+    path: observability/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

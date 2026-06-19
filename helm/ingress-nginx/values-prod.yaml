@@ -1,0 +1,8 @@
+# Prod ingress is sized for higher availability and traffic distribution.
+controller:
+  replicaCount: 3
+  serviceAccount:
+    create: true
+    name: ingress-nginx
+  service:
+    type: LoadBalancer

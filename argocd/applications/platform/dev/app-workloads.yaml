@@ -1,0 +1,19 @@
+# Points Argo to the separate app-config repo so app rollout remains decoupled from platform changes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-workloads-dev
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/rajatverma/app-config.git
+    targetRevision: main
+    path: overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: workloads
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

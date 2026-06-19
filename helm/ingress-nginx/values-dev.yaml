@@ -1,0 +1,8 @@
+# Dev ingress is intentionally smaller while still validating load balancer pathing.
+controller:
+  replicaCount: 2
+  serviceAccount:
+    create: true
+    name: ingress-nginx
+  service:
+    type: LoadBalancer

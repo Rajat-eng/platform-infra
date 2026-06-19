@@ -1,0 +1,14 @@
+# Example prod values; copy to terraform.tfvars and adjust to your account/network plan.
+aws_region   = "us-east-1"
+cluster_name = "platform-prod-eks"
+
+vpc_cidr = "10.20.0.0/16"
+azs      = ["us-east-1a", "us-east-1b", "us-east-1c"]
+
+private_subnets = ["10.20.1.0/24", "10.20.2.0/24", "10.20.3.0/24"]
+public_subnets  = ["10.20.11.0/24", "10.20.12.0/24", "10.20.13.0/24"]
+
+tags = {
+  Project     = "platform-infra"
+  Environment = "prod"
+}

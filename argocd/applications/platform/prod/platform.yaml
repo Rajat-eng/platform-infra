@@ -1,0 +1,19 @@
+# Deploys platform primitives for prod from infra repo overlays.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-prod
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/rajatverma/infra.git
+    targetRevision: main
+    path: platform/k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

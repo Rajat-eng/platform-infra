@@ -1,0 +1,13 @@
+image:
+  repository: postgres
+  tag: "16"
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 5432
+
+secretName: platform-shared-secrets
+
+resources: {}

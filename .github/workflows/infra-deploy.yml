@@ -1,0 +1,121 @@
+# Executes controlled infra rollouts: Terraform first, then Argo bootstrap on approved apply.
+name: infra-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+      apply:
+        description: 'Run terraform apply'
+        required: true
+        type: boolean
+        default: false
+      cluster_name:
+        description: 'EKS cluster name for kubectl/helm bootstrap'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  # Plans (and optionally applies) AWS infrastructure for the selected environment.
+  terraform-plan-apply:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/environments/${{ github.event.inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+      - run: terraform init
+      - run: terraform plan -out=tfplan
+      - if: github.event.inputs.apply == 'true'
+        run: terraform apply -auto-approve tfplan
+
+  # Installs/updates Argo CD and seeds root applications after infrastructure is ready.
+  argocd-bootstrap:
+    runs-on: ubuntu-latest
+    needs: terraform-plan-apply
+    if: github.event.inputs.apply == 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: azure/setup-kubectl@v4
+      - uses: azure/setup-helm@v4
+      - run: |
+          # Authenticate kubectl against the newly managed EKS cluster.
+          aws eks update-kubeconfig --region "${{ vars.AWS_REGION }}" --name "${{ github.event.inputs.cluster_name }}"
+
+          # Build deterministic IRSA ARNs from Terraform role naming convention.
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          EBS_CSI_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${{ github.event.inputs.environment }}-ebs-csi-irsa"
+          EXTERNAL_SECRETS_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${{ github.event.inputs.environment }}-external-secrets-irsa"
+          INGRESS_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${{ github.event.inputs.environment }}-ingress-controller-irsa"
+
+          # Ensure EBS CSI add-on is present and bound to IRSA so dynamic PV provisioning works.
+          if aws eks describe-addon --cluster-name "${{ github.event.inputs.cluster_name }}" --addon-name aws-ebs-csi-driver >/dev/null 2>&1; then
+            aws eks update-addon \
+              --cluster-name "${{ github.event.inputs.cluster_name }}" \
+              --addon-name aws-ebs-csi-driver \
+              --service-account-role-arn "${EBS_CSI_ROLE_ARN}" \
+              --resolve-conflicts OVERWRITE
+          else
+            aws eks create-addon \
+              --cluster-name "${{ github.event.inputs.cluster_name }}" \
+              --addon-name aws-ebs-csi-driver \
+              --service-account-role-arn "${EBS_CSI_ROLE_ARN}"
+          fi
+
+          kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+          helm repo add argo https://argoproj.github.io/argo-helm
+          helm repo update
+
+          if [ "${{ github.event.inputs.environment }}" = "dev" ]; then
+            helm upgrade --install argocd argo/argo-cd -n argocd -f helm/argocd/values-dev.yaml
+          else
+            helm upgrade --install argocd argo/argo-cd -n argocd -f helm/argocd/values-prod.yaml
+          fi
+
+          kubectl apply -f argocd/projects/platform-project.yaml
+          if [ "${{ github.event.inputs.environment }}" = "dev" ]; then
+            kubectl apply -f argocd/bootstrap/helm-apps-dev.yaml
+            kubectl apply -f argocd/bootstrap/root-app-dev.yaml
+          else
+            kubectl apply -f argocd/bootstrap/helm-apps-prod.yaml
+            kubectl apply -f argocd/bootstrap/root-app-prod.yaml
+          fi
+
+          # Wait for Helm-managed service accounts, then bind them to IRSA roles.
+          kubectl create namespace external-secrets --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create namespace ingress-nginx --dry-run=client -o yaml | kubectl apply -f -
+
+          for _ in $(seq 1 30); do
+            kubectl -n external-secrets get sa external-secrets >/dev/null 2>&1 && break
+            sleep 10
+          done
+          kubectl -n external-secrets annotate sa external-secrets \
+            eks.amazonaws.com/role-arn="${EXTERNAL_SECRETS_ROLE_ARN}" --overwrite
+
+          for _ in $(seq 1 30); do
+            kubectl -n ingress-nginx get sa ingress-nginx >/dev/null 2>&1 && break
+            sleep 10
+          done
+          kubectl -n ingress-nginx annotate sa ingress-nginx \
+            eks.amazonaws.com/role-arn="${INGRESS_ROLE_ARN}" --overwrite

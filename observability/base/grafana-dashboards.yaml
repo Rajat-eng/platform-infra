@@ -1,0 +1,14 @@
+# Stores versioned dashboards in Git for repeatable environment provisioning.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: observability
+data:
+  cluster-overview.json: |
+    {
+      "title": "Cluster Overview",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": []
+    }

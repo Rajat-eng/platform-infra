@@ -1,0 +1,21 @@
+# Node-level OTel agent config; gathers host metrics and forwards to the in-cluster gateway.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-agent-config
+  namespace: observability
+data:
+  otel-agent-config.yaml: |
+    receivers:
+      hostmetrics:
+        collection_interval: 30s
+    exporters:
+      otlp:
+        endpoint: otel-gateway.observability.svc.cluster.local:4317
+        tls:
+          insecure: true
+    service:
+      pipelines:
+        metrics:
+          receivers: [hostmetrics]
+          exporters: [otlp]

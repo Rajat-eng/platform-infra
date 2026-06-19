@@ -1,0 +1,5 @@
+# Installs CRDs and a fixed service account for IRSA binding in dev.
+installCRDs: true
+serviceAccount:
+  create: true
+  name: external-secrets
